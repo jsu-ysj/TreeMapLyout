@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D3.js 树形图布局</title>
+    <!-- 引入D3.js库 -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- 引入Font Awesome图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .tree-container {
+            overflow: auto;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            height: 600px;
+        }
+        
+        /* 连接线样式 */
+        .link {
+            fill: none;
+            stroke: #ccc;
+            stroke-width: 2px;
+        }
+        
+        /* 节点样式 */
+        .node circle {
+            fill: #fff;
+            stroke: #4a90e2;
+            stroke-width: 2px;
+            transition: all 0.3s ease;
+        }
+        
+        .node text {
+            font-size: 12px;
+            fill: #333;
+        }
+        
+        .node:hover circle {
+            stroke: #2c3e50;
+            stroke-width: 3px;
+        }
+        
+        /* 展开/折叠按钮 */
+        .toggle {
+            cursor: pointer;
+            fill: #666;
+            transition: all 0.2s ease;
+        }
+        
+        .toggle:hover {
+            fill: #2c3e50;
+            transform: scale(1.2);
+        }
+        
+        /* 信息面板样式 */
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 250px;
+        }
+        
+        .info-panel h3 {
+            margin-top: 0;
+            color: #4a90e2;
+        }
+        
+        .info-panel p {
+            margin: 8px 0;
+            font-size: 14px;
+        }
+        
+        .controls {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .controls button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 0 5px;
+            transition: background-color 0.2s;
+        }
+        
+        .controls button:hover {
+            background-color: #3a7bc8;
+        }
+        
+        /* 动画效果 */
+        .node-enter {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        
+        .node-enter-active {
+            opacity: 1;
+            transform: translateY(0);
+            transition: opacity 300ms, transform 300ms;
+        }
+        
+        .link-enter {
+            stroke-dasharray: 10;
+            stroke-dashoffset: 10;
+        }
+        
+        .link-enter-active {
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 500ms;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>D3.js 树形图布局展示</h1>
+        
+        <div class="controls">
+            <button id="expandAll">展开全部</button>
+            <button id="collapseAll">折叠全部</button>
+            <button id="resetLayout">重置布局</button>
+        </div>
+        
+        <div class="tree-container" id="tree-container"></div>
+        
+        <div class="info-panel">
+            <h3>节点信息</h3>
+            <p><strong>ID:</strong> <span id="node-id">-</span></p>
+            <p><strong>名称:</strong> <span id="node-name">-</span></p>
+            <p><strong>子节点数:</strong> <span id="node-children">-</span></p>
+            <p><strong>层级:</strong> <span id="node-depth">-</span></p>
+        </div>
+    </div>
+
+    <script>
+        // 1. 配置参数
+        const width = 1200;
+        const height = 550;
+        const margin = { top: 20, right: 120, bottom: 20, left: 120 };
+        const treeWidth = width - margin.left - margin.right;
+        const treeHeight = height - margin.top - margin.bottom;
+        
+        // 2. 创建SVG容器
+        const svg = d3.select("#tree-container")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+        
+        // 3. 创建树形布局
+        const tree = d3.tree()
+            .size([treeHeight, treeWidth]);
+        
+        // 4. 生成示例数据
+        const generateTreeData = () => {
+            return {
+                id: 1,
+                name: "根节点",
+                children: [
+                    {
+                        id: 2,
+                        name: "子节点 A",
+                        children: [
+                            { id: 5, name: "孙节点 A1" },
+                            { id: 6, name: "孙节点 A2",
+                                children: [
+                                    { id: 11, name: "曾孙节点 A2-1" },
+                                    { id: 12, name: "曾孙节点 A2-2" }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        id: 3,
+                        name: "子节点 B",
+                        children: [
+                            { id: 7, name: "孙节点 B1" },
+                            { id: 8, name: "孙节点 B2" },
+                            { id: 9, name: "孙节点 B3" }
+                        ]
+                    },
+                    {
+                        id: 4,
+                        name: "子节点 C",
+                        children: [
+                            { id: 10, name: "孙节点 C1" }
+                        ]
+                    }
+                ]
+            };
+        };
+        
+        // 5. 初始化树
+        let root;
+        let nodes;
+        let links;
+        
+        function initializeTree() {
+            // 转换数据为层次结构
+            root = d3.hierarchy(generateTreeData());
+            
+            // 计算初始布局
+            tree(root);
+            
+            // 保存节点和链接数据
+            nodes = root.descendants();
+            links = root.links();
+            
+            // 绘制树
+            updateTree();
+        }
+        
+        // 6. 更新树布局
+        function updateTree() {
+            // 重新计算布局
+            tree(root);
+            
+            // 更新节点和链接数据
+            nodes = root.descendants();
+            links = root.links();
+            
+            // 绘制连接线
+            const link = svg.selectAll(".link")
+                .data(links, d => `${d.source.id}-${d.target.id}`);
+            
+            // 移除退出的链接
+            link.exit().remove();
+            
+            // 添加新链接
+            const linkEnter = link.enter()
+                .append("path")
+                .attr("class", "link link-enter")
+                .attr("d", d => {
+                    // 初始路径从父节点指向自己，用于动画效果
+                    const o = {x: d.source.x, y: d.source.y};
+                    return diagonal(o, o);
+                });
+            
+            // 所有链接（包括已存在的）应用新路径
+            link.merge(linkEnter)
+                .transition()
+                .duration(500)
+                .attr("d", d => diagonal(d.source, d.target))
+                .classed("link-enter-active", true);
+            
+            // 处理节点组
+            const node = svg.selectAll(".node")
+                .data(nodes, d => d.data.id);
+            
+            // 移除退出的节点
+            node.exit().remove();
+            
+            // 创建新节点组
+            const nodeEnter = node.enter()
+                .append("g")
+                .attr("class", "node node-enter")
+                .attr("transform", d => `translate(${root.y},${root.x})`) // 从根节点位置开始动画
+                .on("click", toggleNode)
+                .on("mouseover", showNodeInfo)
+                .on("mouseout", clearNodeInfo);
+            
+            // 添加节点圆圈
+            nodeEnter.append("circle")
+                .attr("r", 8);
+            
+            // 添加展开/折叠按钮（有子节点的节点）
+            nodeEnter.filter(d => d.children || d._children)
+                .append("text")
+                .attr("class", "toggle")
+                .attr("dx", d => d._children ? 12 : -12)
+                .attr("dy", 4)
+                .attr("text-anchor", d => d._children ? "start" : "end")
+                .text(d => d._children ? "+" : "-");
+            
+            // 添加节点文本
+            nodeEnter.append("text")
+                .attr("dx", d => (d.children || d._children) ? 15 : 10)
+                .attr("dy", 4)
+                .attr("text-anchor", d => (d.children || d._children) ? "start" : "start")
+                .text(d => d.data.name);
+            
+            // 应用节点动画和位置更新
+            node.merge(nodeEnter)
+                .transition()
+                .duration(500)
+                .attr("transform", d => `translate(${d.y},${d.x})`)
+                .classed("node-enter-active", true);
+        }
+        
+        // 7. 定义对角线生成函数（用于绘制节点间连接线）
+        function diagonal(source, target) {
+            return `M${source.y},${source.x}
+                    C${(source.y + target.y) / 2},${source.x}
+                     ${(source.y + target.y) / 2},${target.x}
+                     ${target.y},${target.x}`;
+        }
+        
+        // 8. 切换节点的展开/折叠状态
+        function toggleNode(event, d) {
+            event.stopPropagation(); // 防止事件冒泡
+            
+            if (d.children) {
+                // 折叠节点：保存子节点到 _children 属性
+                d._children = d.children;
+                d.children = null;
+            } else if (d._children) {
+                // 展开节点：恢复子节点
+                d.children = d._children;
+                d._children = null;
+            }
+            
+            updateTree();
+        }
+        
+        // 9. 显示节点信息
+        function showNodeInfo(event, d) {
+            d3.select("#node-id").text(d.data.id);
+            d3.select("#node-name").text(d.data.name);
+            d3.select("#node-children").text(
+                (d.children || d._children) ? (d.children || d._children).length : 0
+            );
+            d3.select("#node-depth").text(d.depth);
+        }
+        
+        // 10. 清除节点信息
+        function clearNodeInfo() {
+            // 保持信息显示，直到鼠标移动到另一个节点
+        }
+        
+        // 11. 展开所有节点
+        function expandAll() {
+            function expand(d) {
+                if (d._children) {
+                    d.children = d._children;
+                    d._children = null;
+                }
+                if (d.children) d.children.forEach(expand);
+            }
+            
+            expand(root);
+            updateTree();
+        }
+        
+        // 12. 折叠所有节点（只保留根节点）
+        function collapseAll() {
+            function collapse(d) {
+                if (d.children && d !== root) {
+                    d._children = d.children;
+                    d.children = null;
+                }
+                if (d._children) d._children.forEach(collapse);
+            }
+            
+            collapse(root);
+            updateTree();
+        }
+        
+        // 13. 绑定控制按钮事件
+        d3.select("#expandAll").on("click", expandAll);
+        d3.select("#collapseAll").on("click", collapseAll);
+        d3.select("#resetLayout").on("click", initializeTree);
+        
+        // 14. 初始化树
+        initializeTree();
+    </script>
+</body>
+</html>

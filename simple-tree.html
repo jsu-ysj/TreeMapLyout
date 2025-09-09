@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>简单D3树形图</title>
+    <!-- 引入D3.js库 -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        /* 基础样式 */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        
+        /* 树形图容器 */
+        #tree-container {
+            width: 800px;
+            height: 500px;
+            border: 1px solid #ccc;
+            overflow: auto;
+        }
+        
+        /* 连接线样式 */
+        .link {
+            fill: none;
+            stroke: #ccc;
+            stroke-width: 1.5px;
+        }
+        
+        /* 节点圆圈样式 */
+        .node circle {
+            fill: #fff;
+            stroke: #333;
+            stroke-width: 1.5px;
+        }
+        
+        /* 节点文本样式 */
+        .node text {
+            font-size: 12px;
+        }
+        
+        /* 展开/折叠按钮 */
+        .toggle {
+            cursor: pointer;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h2>简单树形图示例</h2>
+    <div id="tree-container"></div>
+
+    <script>
+        // 1. 配置参数
+        const width = 760;
+        const height = 460;
+        const margin = {top: 20, right: 90, bottom: 30, left: 90};
+        const treeWidth = width - margin.left - margin.right;
+        const treeHeight = height - margin.top - margin.bottom;
+
+        // 2. 创建SVG容器
+        const svg = d3.select("#tree-container")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
+
+        // 3. 创建树形布局
+        const tree = d3.tree()
+            .size([treeHeight, treeWidth]);
+
+        // 4. 简单的树形数据
+        const treeData = {
+            name: "动物",
+            children: [
+                {
+                    name: "哺乳动物",
+                    children: [
+                        {name: "狗"},
+                        {name: "猫"},
+                        {name: "大象"}
+                    ]
+                },
+                {
+                    name: "鸟类",
+                    children: [
+                        {name: "鹰"},
+                        {name: "鸽子"}
+                    ]
+                },
+                {
+                    name: "鱼类",
+                    children: [
+                        {name: "鲨鱼"},
+                        {name: "金鱼"}
+                    ]
+                }
+            ]
+        };
+
+        // 5. 转换数据为层次结构
+        const root = d3.hierarchy(treeData);
+
+        // 6. 计算初始布局
+        tree(root);
+
+        // 7. 绘制连接线
+        function drawLinks(links) {
+            // 定义连接线生成函数
+            const diagonal = d3.linkHorizontal()
+                .x(d => d.y)
+                .y(d => d.x);
+
+            // 绘制路径
+            svg.selectAll(".link")
+                .data(links)
+                .enter()
+                .append("path")
+                .attr("class", "link")
+                .attr("d", diagonal);
+        }
+
+        // 8. 绘制节点
+        function drawNodes(nodes) {
+            // 创建节点组
+            const node = svg.selectAll(".node")
+                .data(nodes)
+                .enter()
+                .append("g")
+                .attr("class", "node")
+                .attr("transform", d => `translate(${d.y},${d.x})`)
+                .on("click", toggleNode);
+
+            // 添加节点圆圈
+            node.append("circle")
+                .attr("r", 6);
+
+            // 添加展开/折叠按钮（仅对有子节点的节点）
+            node.filter(d => d.children)
+                .append("text")
+                .attr("class", "toggle")
+                .attr("dx", 10)
+                .attr("dy", 4)
+                .text("-");
+
+            // 添加节点文本
+            node.append("text")
+                .attr("dx", d => d.children ? 20 : 10)
+                .attr("dy", 4)
+                .text(d => d.data.name);
+        }
+
+        // 9. 更新树布局
+        function updateTree() {
+            // 清除现有元素
+            svg.selectAll(".link").remove();
+            svg.selectAll(".node").remove();
+
+            // 重新计算布局
+            tree(root);
+
+            // 获取节点和链接数据
+            const nodes = root.descendants();
+            const links = root.links();
+
+            // 绘制更新后的树
+            drawLinks(links);
+            drawNodes(nodes);
+        }
+
+        // 10. 切换节点展开/折叠状态
+        function toggleNode(event, d) {
+            // 阻止事件冒泡
+            event.stopPropagation();
+
+            // 如果有子节点，切换显示状态
+            if (d.children) {
+                // 保存子节点引用并隐藏
+                d._children = d.children;
+                d.children = null;
+            } else if (d._children) {
+                // 恢复子节点显示
+                d.children = d._children;
+                d._children = null;
+            }
+
+            // 更新树布局
+            updateTree();
+        }
+
+        // 11. 初始化树
+        updateTree();
+    </script>
+</body>
+</html>
